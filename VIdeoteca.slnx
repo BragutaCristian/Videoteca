@@ -1,0 +1,7 @@
+<Solution>
+  <Project Path="Videoteca.API/Videoteca.API.csproj" />
+  <Project Path="Videoteca.Application/Videoteca.Application.csproj" />
+  <Project Path="Videoteca.Domain/Videoteca.Domain.csproj" />
+  <Project Path="Videoteca.Infrastructure/Videoteca.Infrastructure.csproj" />
+  <Project Path="Videoteca.WEB/Videoteca.WEB.csproj" />
+</Solution>
