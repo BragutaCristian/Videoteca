@@ -1,0 +1,114 @@
+﻿@page "/dashboard"
+@using Videoteca.Web.Services
+@inject AuthService AuthService
+@inject NavigationManager Navigation
+
+@if (!AuthService.IsLoggedIn)
+{
+    <p>Redirectionare...</p>
+}
+else
+{
+    <div class="dashboard">
+        <div class="topbar">
+            <h2>🎬 Videoteca — Dashboard</h2>
+            <button class="btn-logout" @onclick="Logout">Deconectare</button>
+        </div>
+
+        <div class="stats">
+            <div class="stat-card">
+                <div class="stat-label">Total filme</div>
+                <div class="stat-value">0</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">Inchirieri active</div>
+                <div class="stat-value">0</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">Clienti</div>
+                <div class="stat-value">0</div>
+            </div>
+        </div>
+
+        <div class="menu">
+            <a href="/movies" class="menu-card">🎬 Filme</a>
+            <a href="/rentals" class="menu-card">📋 Inchirieri</a>
+            <a href="/clients" class="menu-card">👤 Clienti</a>
+            <a href="/reports" class="menu-card">📊 Rapoarte</a>
+        </div>
+    </div>
+}
+
+<style>
+    .dashboard { padding: 2rem; max-width: 900px; margin: 0 auto; }
+
+    .topbar {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 2rem;
+    }
+
+    .topbar h2 { font-size: 20px; font-weight: 500; margin: 0; }
+
+    .btn-logout {
+        padding: 8px 16px;
+        background: white;
+        border: 1px solid #ddd;
+        border-radius: 8px;
+        font-size: 13px;
+        cursor: pointer;
+    }
+
+    .stats {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 16px;
+        margin-bottom: 2rem;
+    }
+
+    .stat-card {
+        background: #f5f5f5;
+        border-radius: 10px;
+        padding: 1.2rem;
+        text-align: center;
+    }
+
+    .stat-label { font-size: 13px; color: #888; margin-bottom: 6px; }
+    .stat-value { font-size: 28px; font-weight: 500; color: #185FA5; }
+
+    .menu {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 16px;
+    }
+
+    .menu-card {
+        background: white;
+        border: 1px solid #e0e0e0;
+        border-radius: 12px;
+        padding: 1.5rem;
+        text-align: center;
+        font-size: 16px;
+        font-weight: 500;
+        color: #333;
+        text-decoration: none;
+        cursor: pointer;
+    }
+
+    .menu-card:hover { background: #f0f0f0; }
+</style>
+
+@code {
+    protected override void OnInitialized()
+    {
+        if (!AuthService.IsLoggedIn)
+            Navigation.NavigateTo("/");
+    }
+
+    private void Logout()
+    {
+        AuthService.Logout();
+        Navigation.NavigateTo("/");
+    }
+}
