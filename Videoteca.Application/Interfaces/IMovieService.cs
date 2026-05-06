@@ -1,0 +1,13 @@
+﻿using Videoteca.Application.DTOs;
+
+namespace Videoteca.Application.Interfaces
+{
+    public interface IMovieService
+    {
+        Task<List<MovieDto>> GetAllAsync();
+        Task<MovieDto?> GetByIdAsync(int id);
+        Task<MovieDto> CreateAsync(CreateMovieDto dto);
+        Task<bool> UpdateAsync(int id, CreateMovieDto dto);
+        Task<bool> DeleteAsync(int id);
+    }
+}
