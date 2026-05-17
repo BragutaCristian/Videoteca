@@ -1,0 +1,288 @@
+﻿@page "/dashboard"
+@using Videoteca.Web.Services
+@inject AuthService AuthService
+@inject NavigationManager Navigation
+@inject HttpClient Http
+
+<div class="topbar">
+    <h1 class="page-title">Dashboard</h1>
+    <div class="topbar-actions">
+        <span style="font-size:12px;color:var(--text-muted);">
+            @DateTime.Now.ToString("dd MMM yyyy")
+        </span>
+    </div>
+</div>
+
+@if (AuthService.UserRole == "Admin")
+{
+    <!-- DASHBOARD ADMIN -->
+    <div class="stats-grid">
+        <div class="stat-card">
+            <div class="stat-label">Total filme</div>
+            <div class="stat-value stat-accent">@totalMovies</div>
+            <div class="stat-sub">în catalog</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-label">Închirieri active</div>
+            <div class="stat-value stat-success">@activeRentals</div>
+            <div class="stat-sub">în acest moment</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-label">Filme disponibile</div>
+            <div class="stat-value stat-accent">@availableMovies</div>
+            <div class="stat-sub">stoc disponibil</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-label">Închirieri întârziate</div>
+            <div class="stat-value stat-danger">@overdueRentals</div>
+            <div class="stat-sub">necesită atenție</div>
+        </div>
+    </div>
+
+    <div class="table-wrap">
+        <div class="table-header">
+            <span class="table-title">Închirieri recente</span>
+            <a href="/rentals" class="btn btn-sm">Vezi toate</a>
+        </div>
+        <table>
+            <thead>
+                <tr>
+                    <th>#</th>
+                    <th>Client</th>
+                    <th>Film</th>
+                    <th>Scadență</th>
+                    <th>Status</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (recentRentals == null)
+                {
+                    <tr><td colspan="5" style="text-align:center;color:var(--text-muted);">Se încarcă...</td></tr>
+                }
+                else if (!recentRentals.Any())
+                {
+                    <tr><td colspan="5" style="text-align:center;color:var(--text-muted);">Nu există închirieri încă.</td></tr>
+                }
+                else
+                {
+                    @foreach (var r in recentRentals.Take(5))
+                    {
+                        <tr>
+                            <td style="color:var(--text-muted);">#@r.Id</td>
+                            <td>@r.ClientName</td>
+                            <td>@r.MovieTitle</td>
+                            <td>@r.DueDate.ToString("dd MMM yyyy")</td>
+                            <td>
+                                <span class="badge @GetStatusBadge(r.Status)">
+                                    @GetStatusText(r.Status)
+                                </span>
+                            </td>
+                        </tr>
+                    }
+                }
+            </tbody>
+        </table>
+    </div>
+}
+else
+{
+    <!-- DASHBOARD CLIENT -->
+    <div style="margin-bottom:20px;">
+        <p style="font-size:15px;color:var(--text-secondary);">
+            Bun venit, <strong style="color:var(--accent-light);">@(string.IsNullOrEmpty(AuthService.UserFirstName) ? AuthService.UserEmail : AuthService.UserFirstName)</strong>! 👋 👋
+        </p>
+    </div>
+
+    <div class="stats-grid">
+        <div class="stat-card">
+            <div class="stat-label">Catalog filme</div>
+            <div class="stat-value stat-accent">@totalMovies</div>
+            <div class="stat-sub">filme disponibile</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-label">Închirierile mele active</div>
+            <div class="stat-value stat-success">@myActiveRentals</div>
+            <div class="stat-sub">în curs</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-label">Penalizările mele</div>
+            <div class="stat-value stat-danger">@myPenalties lei</div>
+            <div class="stat-sub">de plată</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-label">Rating</div>
+            <div class="stat-value stat-warning">4.8 ⭐</div>
+            <div class="stat-sub">scor client</div>
+        </div>
+    </div>
+
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;">
+        <div class="table-wrap">
+            <div class="table-header">
+                <span class="table-title">Închirierile mele</span>
+                <a href="/rentals" class="btn btn-sm">Vezi toate</a>
+            </div>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Film</th>
+                        <th>Scadență</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (myRentals == null)
+                    {
+                        <tr><td colspan="3" style="text-align:center;color:var(--text-muted);">Se încarcă...</td></tr>
+                    }
+                    else if (!myRentals.Any())
+                    {
+                        <tr>
+                            <td colspan="3" style="text-align:center;color:var(--text-muted);">
+                                Nu ai nicio închiriere activă.
+                            </td>
+                        </tr>
+                    }
+                    else
+                    {
+                        @foreach (var r in myRentals.Take(5))
+                        {
+                            <tr>
+                                <td style="font-weight:500;">@r.MovieTitle</td>
+                                <td>@r.DueDate.ToString("dd MMM yyyy")</td>
+                                <td>
+                                    <span class="badge @GetStatusBadge(r.Status)">
+                                        @GetStatusText(r.Status)
+                                    </span>
+                                </td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        <div class="card" style="padding:20px;">
+            <div style="font-size:15px;font-weight:600;margin-bottom:16px;color:var(--text-primary);">
+                Acțiuni rapide
+            </div>
+            <div style="display:flex;flex-direction:column;gap:10px;">
+                <a href="/movies" class="btn btn-primary" style="text-align:center;text-decoration:none;">
+                    🎬 Răsfoiește filmele
+                </a>
+                <a href="/rentals" class="btn" style="text-align:center;text-decoration:none;">
+                    📋 Închirierile mele
+                </a>
+            </div>
+            @if (myActiveRentals > 0)
+            {
+                <div style="margin-top:16px;padding:12px;background:var(--accent-glow);border-radius:8px;font-size:13px;color:var(--accent-light);">
+                    ℹ️ Ai <strong>@myActiveRentals</strong> film(e) de returnat.
+                    Nu uita să le returnezi la timp!
+                </div>
+            }
+            @if (myPenalties > 0)
+            {
+                <div style="margin-top:10px;padding:12px;background:rgba(239,68,68,0.1);border-radius:8px;font-size:13px;color:var(--danger);">
+                    ⚠️ Ai penalități neachitate de <strong>@myPenalties lei</strong>.
+                    Contactează un administrator!
+                </div>
+            }
+        </div>
+    </div>
+}
+
+@code {
+    // Admin stats
+    private int totalMovies = 0;
+    private int activeRentals = 0;
+    private int availableMovies = 0;
+    private int overdueRentals = 0;
+    private List<RentalItem>? recentRentals;
+
+    // Client stats
+    private int myActiveRentals = 0;
+    private decimal myPenalties = 0;
+    private List<RentalItem>? myRentals;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!AuthService.IsLoggedIn)
+        {
+            Navigation.NavigateTo("/");
+            return;
+        }
+
+        try
+        {
+            var movies = await Http.GetFromJsonAsync<List<MovieItem>>("api/movies");
+            var rentals = await Http.GetFromJsonAsync<List<RentalItem>>("api/rentals");
+
+            if (movies != null)
+            {
+                totalMovies = movies.Count;
+                availableMovies = movies.Sum(m => m.AvailableStock);
+            }
+
+            if (rentals != null)
+            {
+                if (AuthService.UserRole == "Admin")
+                {
+                    recentRentals = rentals.OrderByDescending(r => r.RentedAt).ToList();
+                    activeRentals = rentals.Count(r => r.Status == "Active");
+                    overdueRentals = rentals.Count(r => r.Status == "Overdue");
+                }
+                else
+                {
+                    myRentals = rentals
+                        .Where(r => r.ClientEmail == AuthService.UserEmail)
+                        .OrderByDescending(r => r.RentedAt)
+                        .ToList();
+                    myActiveRentals = myRentals.Count(r => r.Status == "Active" || r.Status == "Overdue");
+                    myPenalties = myRentals
+                        .Where(r => r.PenaltyAmount.HasValue)
+                        .Sum(r => r.PenaltyAmount!.Value);
+                }
+            }
+        }
+        catch
+        {
+            recentRentals = new List<RentalItem>();
+            myRentals = new List<RentalItem>();
+        }
+    }
+
+    private string GetStatusBadge(string status) => status switch
+    {
+        "Active" => "badge-success",
+        "Overdue" => "badge-danger",
+        "Returned" => "badge-accent",
+        _ => "badge-accent"
+    };
+
+    private string GetStatusText(string status) => status switch
+    {
+        "Active" => "Activ",
+        "Overdue" => "Întârziat",
+        "Returned" => "Returnat",
+        _ => status
+    };
+
+    class MovieItem
+    {
+        public int Id { get; set; }
+        public int AvailableStock { get; set; }
+    }
+
+    class RentalItem
+    {
+        public int Id { get; set; }
+        public string ClientName { get; set; } = "";
+        public string ClientEmail { get; set; } = "";
+        public string MovieTitle { get; set; } = "";
+        public DateTime RentedAt { get; set; }
+        public DateTime DueDate { get; set; }
+        public string Status { get; set; } = "";
+        public decimal? PenaltyAmount { get; set; }
+    }
+}

@@ -1,0 +1,211 @@
+﻿@page "/reports"
+@using Videoteca.Web.Services
+@inject AuthService AuthService
+@inject NavigationManager Navigation
+@inject HttpClient Http
+@inject IJSRuntime JS
+
+<div class="topbar">
+    <h1 class="page-title">Rapoarte</h1>
+    <div class="topbar-actions">
+        <span style="font-size:12px;color:var(--text-muted);">
+            @DateTime.Now.ToString("dd MMM yyyy")
+        </span>
+        <button class="btn btn-primary" @onclick="PrintReport">
+            🖨️ Export PDF
+        </button>
+    </div>
+</div>
+
+<div class="stats-grid">
+    <div class="stat-card">
+        <div class="stat-label">Total închirieri</div>
+        <div class="stat-value stat-accent">@totalRentals</div>
+        <div class="stat-sub">din toate timpurile</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-label">Venituri penalități</div>
+        <div class="stat-value stat-warning">@totalPenalties lei</div>
+        <div class="stat-sub">total colectat</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-label">Filme fără stoc</div>
+        <div class="stat-value stat-danger">@moviesOutOfStock</div>
+        <div class="stat-sub">necesită reaprovizionare</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-label">Clienți activi</div>
+        <div class="stat-value stat-success">@totalClients</div>
+        <div class="stat-sub">înregistrați</div>
+    </div>
+</div>
+
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px;">
+    <div class="table-wrap">
+        <div class="table-header">
+            <span class="table-title">Top filme închiriate</span>
+        </div>
+        <table>
+            <thead>
+                <tr>
+                    <th>#</th>
+                    <th>Film</th>
+                    <th>Gen</th>
+                    <th>Nr. închirieri</th>
+                    <th>Stoc</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (movies == null)
+                {
+                    <tr>
+                        <td colspan="5" style="text-align:center;color:var(--text-muted);">
+                            Se încarcă...
+                        </td>
+                    </tr>
+                }
+                else if (!movies.Any())
+                {
+                    <tr>
+                        <td colspan="5" style="text-align:center;color:var(--text-muted);">
+                            Nu există filme.
+                        </td>
+                    </tr>
+                }
+                else
+                {
+                    @foreach (var (m, i) in movies.Take(5).Select((m, i) => (m, i + 1)))
+                    {
+                        <tr>
+                            <td style="color:var(--text-muted);">@i</td>
+                            <td style="font-weight:500;">@m.Title</td>
+                            <td>@m.Genre</td>
+                            <td>
+                                <span class="badge badge-accent">
+                                    @rentals?.Count(r => r.MovieTitle == m.Title)
+                                </span>
+                            </td>
+                            <td>
+                                <span class="badge @(m.AvailableStock == 0 ? "badge-danger" : "badge-success")">
+                                    @m.AvailableStock
+                                </span>
+                            </td>
+                        </tr>
+                    }
+                }
+            </tbody>
+        </table>
+    </div>
+
+    <div class="table-wrap">
+        <div class="table-header">
+            <span class="table-title">Închirieri întârziate</span>
+        </div>
+        <table>
+            <thead>
+                <tr>
+                    <th>Client</th>
+                    <th>Film</th>
+                    <th>Scadență</th>
+                    <th>Penalitate</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (overdueRentals == null || !overdueRentals.Any())
+                {
+                    <tr>
+                        <td colspan="4" style="text-align:center;color:var(--text-muted);">
+                            Nu există întârzieri.
+                        </td>
+                    </tr>
+                }
+                else
+                {
+                    @foreach (var r in overdueRentals)
+                    {
+                        <tr>
+                            <td style="font-weight:500;">@r.ClientName</td>
+                            <td>@r.MovieTitle</td>
+                            <td style="color:var(--danger);">
+                                @r.DueDate.ToString("dd MMM yyyy")
+                            </td>
+                            <td style="color:var(--warning);font-weight:500;">
+                                @(r.PenaltyAmount.HasValue ? $"{r.PenaltyAmount} lei" : "—")
+                            </td>
+                        </tr>
+                    }
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+@code {
+    private List<MovieItem>? movies;
+    private List<RentalItem>? rentals;
+    private List<RentalItem>? overdueRentals;
+
+    private int totalRentals = 0;
+    private decimal totalPenalties = 0;
+    private int moviesOutOfStock = 0;
+    private int totalClients = 0;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!AuthService.IsLoggedIn) { Navigation.NavigateTo("/"); return; }
+        if (AuthService.UserRole != "Admin") { Navigation.NavigateTo("/dashboard"); return; }
+
+        try
+        {
+            movies = await Http.GetFromJsonAsync<List<MovieItem>>("api/movies");
+            rentals = await Http.GetFromJsonAsync<List<RentalItem>>("api/rentals");
+            var clients = await Http.GetFromJsonAsync<List<object>>("api/clients");
+
+            if (movies != null)
+                moviesOutOfStock = movies.Count(m => m.AvailableStock == 0);
+
+            if (rentals != null)
+            {
+                totalRentals = rentals.Count;
+                totalPenalties = rentals
+                    .Where(r => r.PenaltyAmount.HasValue)
+                    .Sum(r => r.PenaltyAmount!.Value);
+                overdueRentals = rentals
+                    .Where(r => r.Status == "Overdue")
+                    .ToList();
+            }
+
+            if (clients != null)
+                totalClients = clients.Count;
+        }
+        catch
+        {
+            movies = new();
+            rentals = new();
+            overdueRentals = new();
+        }
+    }
+
+    private async Task PrintReport()
+    {
+        await JS.InvokeVoidAsync("printReport");
+    }
+
+    class MovieItem
+    {
+        public int Id { get; set; }
+        public string Title { get; set; } = "";
+        public string Genre { get; set; } = "";
+        public int AvailableStock { get; set; }
+    }
+
+    class RentalItem
+    {
+        public int Id { get; set; }
+        public string ClientName { get; set; } = "";
+        public string MovieTitle { get; set; } = "";
+        public DateTime DueDate { get; set; }
+        public string Status { get; set; } = "";
+        public decimal? PenaltyAmount { get; set; }
+    }
+}

@@ -1,0 +1,291 @@
+﻿@page "/movies"
+@using Videoteca.Web.Services
+@using Videoteca.Web.Models
+@inject AuthService AuthService
+@inject NavigationManager Navigation
+@inject HttpClient Http
+
+<div class="topbar">
+    <h1 class="page-title">Filme</h1>
+    <div class="topbar-actions">
+        <input class="search-input" type="text" placeholder="Cauta filme..."
+               @bind="searchQuery" @bind:event="oninput" />
+        @if (AuthService.UserRole == "Admin")
+        {
+            <button class="btn btn-primary" @onclick="() => showAddModal = true">
+                + Adauga film
+            </button>
+        }
+    </div>
+</div>
+
+@if (movies == null)
+{
+    <p style="color:var(--text-muted)">Se incarca...</p>
+}
+else
+{
+    <div class="table-wrap">
+        <div class="table-header">
+            <span class="table-title">@filteredMovies.Count() filme</span>
+        </div>
+        <table>
+            <thead>
+                <tr>
+                    <th>#</th>
+                    <th>Titlu</th>
+                    <th>Gen</th>
+                    <th>An</th>
+                    <th>Regizor</th>
+                    <th>Stoc total</th>
+                    <th>Disponibil</th>
+                    <th>Actiuni</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (!filteredMovies.Any())
+                {
+                    <tr>
+                        <td colspan="8" style="text-align:center;color:var(--text-muted);">
+                            Niciun film gasit.
+                        </td>
+                    </tr>
+                }
+                else
+                {
+                    @foreach (var m in filteredMovies)
+                    {
+                        <tr>
+                            <td style="color:var(--text-muted);">#@m.Id</td>
+                            <td style="font-weight:500;">@m.Title</td>
+                            <td>@m.Genre</td>
+                            <td>@m.Year</td>
+                            <td>@m.Director</td>
+                            <td>@m.TotalStock</td>
+                            <td>
+                                <span class="badge @(m.AvailableStock == 0 ? "badge-danger" : m.AvailableStock <= 2 ? "badge-warning" : "badge-success")">
+                                    @m.AvailableStock
+                                </span>
+                            </td>
+                            <td>
+                                @if (AuthService.UserRole == "Admin")
+                                {
+                                    <button class="btn btn-sm" @onclick="() => EditMovie(m)">✏️ Edit</button>
+                                    <button class="btn btn-sm btn-danger" @onclick="() => DeleteMovie(m.Id)">🗑️ Sterge</button>
+                                }
+                                @if (m.AvailableStock > 0)
+                                {
+                                    <button class="btn btn-sm btn-primary" @onclick="() => OpenRentalModal(m)">
+                                        📋 Închiriază
+                                    </button>
+                                }
+                                else
+                                {
+                                    <span style="font-size:12px;color:var(--danger);">Indisponibil</span>
+                                }
+                            </td>
+                        </tr>
+                    }
+                }
+            </tbody>
+        </table>
+    </div>
+}
+
+@if (showAddModal)
+{
+    <div class="modal-overlay" @onclick="() => showAddModal = false">
+        <div class="modal" @onclick:stopPropagation="true">
+            <div class="modal-title">@(editingMovie == null ? "Adauga film" : "Editeaza film")</div>
+            <div class="form-group">
+                <label class="form-label">Titlu</label>
+                <input class="form-input" @bind="form.Title" placeholder="ex: Inception" />
+            </div>
+            <div class="form-group">
+                <label class="form-label">Gen</label>
+                <input class="form-input" @bind="form.Genre" placeholder="ex: SF, Drama" />
+            </div>
+            <div class="form-group">
+                <label class="form-label">An</label>
+                <input class="form-input" type="number" @bind="form.Year" />
+            </div>
+            <div class="form-group">
+                <label class="form-label">Regizor</label>
+                <input class="form-input" @bind="form.Director" placeholder="ex: Christopher Nolan" />
+            </div>
+            <div class="form-group">
+                <label class="form-label">Stoc total</label>
+                <input class="form-input" type="number" @bind="form.TotalStock" />
+            </div>
+            <div class="modal-actions">
+                <button class="btn" @onclick="() => showAddModal = false">Anuleaza</button>
+                <button class="btn btn-primary" @onclick="SaveMovie">Salveaza</button>
+            </div>
+        </div>
+    </div>
+}
+
+@if (showRentalModal && selectedMovie != null)
+{
+    <div class="modal-overlay" @onclick="() => showRentalModal = false">
+        <div class="modal" @onclick:stopPropagation="true">
+            <div class="modal-title">📋 Închiriază — @selectedMovie.Title</div>
+            <p style="font-size:13px;color:var(--text-muted);margin-bottom:16px;">
+                Stoc disponibil: @selectedMovie.AvailableStock
+            </p>
+            <div class="form-group">
+                <label class="form-label">Număr zile</label>
+                <input class="form-input" type="number" @bind="rentalDays" min="1" max="30" />
+            </div>
+            @if (!string.IsNullOrEmpty(rentalError))
+            {
+                <div class="error-alert">⚠️ @rentalError</div>
+            }
+            @if (!string.IsNullOrEmpty(rentalSuccess))
+            {
+                <div style="background:rgba(16,185,129,0.1);border:1px solid rgba(16,185,129,0.3);color:var(--success);padding:10px 14px;border-radius:8px;font-size:13px;">
+                    ✅ @rentalSuccess
+                </div>
+            }
+            <div class="modal-actions">
+                <button class="btn" @onclick="() => showRentalModal = false">Anulează</button>
+                @if (string.IsNullOrEmpty(rentalSuccess))
+                {
+                    <button class="btn btn-primary" @onclick="ConfirmRental">Confirmă</button>
+                }
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private List<MovieDto>? movies;
+    private string searchQuery = "";
+    private bool showAddModal = false;
+    private MovieDto? editingMovie;
+    private MovieForm form = new();
+
+    private bool showRentalModal = false;
+    private MovieDto? selectedMovie;
+    private int rentalDays = 7;
+    private string rentalError = "";
+    private string rentalSuccess = "";
+
+    private IEnumerable<MovieDto> filteredMovies => movies?
+        .Where(m => string.IsNullOrEmpty(searchQuery) ||
+            m.Title.Contains(searchQuery, StringComparison.OrdinalIgnoreCase) ||
+            m.Genre.Contains(searchQuery, StringComparison.OrdinalIgnoreCase) ||
+            m.Director.Contains(searchQuery, StringComparison.OrdinalIgnoreCase))
+        ?? Enumerable.Empty<MovieDto>();
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!AuthService.IsLoggedIn) { Navigation.NavigateTo("/"); return; }
+        await LoadMovies();
+    }
+
+    private async Task LoadMovies()
+    {
+        movies = await Http.GetFromJsonAsync<List<MovieDto>>("api/movies");
+    }
+
+    private void OpenRentalModal(MovieDto m)
+    {
+        selectedMovie = m;
+        rentalDays = 7;
+        rentalError = "";
+        rentalSuccess = "";
+        showRentalModal = true;
+    }
+
+    private async Task ConfirmRental()
+    {
+        rentalError = "";
+        rentalSuccess = "";
+
+        var clients = await Http.GetFromJsonAsync<List<ClientItem>>("api/clients");
+        var client = clients?.FirstOrDefault(c => c.Email == AuthService.UserEmail);
+
+        if (client == null)
+        {
+            rentalError = "Nu s-a găsit profilul de client. Contactează un administrator!";
+            return;
+        }
+
+        var response = await Http.PostAsJsonAsync("api/rentals", new
+        {
+            ClientId = client.Id,
+            MovieId = selectedMovie!.Id,
+            RentalDays = rentalDays
+        });
+
+        if (response.IsSuccessStatusCode)
+        {
+            rentalSuccess = $"Film închiriat cu succes pentru {rentalDays} zile!";
+            await LoadMovies();
+        }
+        else
+        {
+            rentalError = await response.Content.ReadAsStringAsync();
+        }
+    }
+
+    private void EditMovie(MovieDto m)
+    {
+        editingMovie = m;
+        form = new MovieForm
+        {
+            Title = m.Title,
+            Genre = m.Genre,
+            Year = m.Year,
+            Director = m.Director,
+            TotalStock = m.TotalStock
+        };
+        showAddModal = true;
+    }
+
+    private async Task SaveMovie()
+    {
+        if (editingMovie == null)
+            await Http.PostAsJsonAsync("api/movies", form);
+        else
+            await Http.PutAsJsonAsync($"api/movies/{editingMovie.Id}", form);
+
+        showAddModal = false;
+        editingMovie = null;
+        form = new();
+        await LoadMovies();
+    }
+
+    private async Task DeleteMovie(int id)
+    {
+        await Http.DeleteAsync($"api/movies/{id}");
+        await LoadMovies();
+    }
+
+    class MovieDto
+    {
+        public int Id { get; set; }
+        public string Title { get; set; } = "";
+        public string Genre { get; set; } = "";
+        public int Year { get; set; }
+        public string Director { get; set; } = "";
+        public int TotalStock { get; set; }
+        public int AvailableStock { get; set; }
+    }
+
+    class MovieForm
+    {
+        public string Title { get; set; } = "";
+        public string Genre { get; set; } = "";
+        public int Year { get; set; } = DateTime.Now.Year;
+        public string Director { get; set; } = "";
+        public int TotalStock { get; set; } = 1;
+    }
+
+    class ClientItem
+    {
+        public int Id { get; set; }
+        public string Email { get; set; } = "";
+    }
+}

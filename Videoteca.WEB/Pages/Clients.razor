@@ -1,0 +1,159 @@
+﻿@page "/clients"
+@using Videoteca.Web.Services
+@inject AuthService AuthService
+@inject NavigationManager Navigation
+@inject HttpClient Http
+
+<div class="topbar">
+    <h1 class="page-title">Clienți</h1>
+    <div class="topbar-actions">
+        <input class="search-input" type="text" placeholder="🔍 Caută client..."
+               @bind="searchQuery" @bind:event="oninput" />
+        <button class="btn btn-primary" @onclick="() => showAddModal = true">
+            + Client nou
+        </button>
+    </div>
+</div>
+
+<div class="table-wrap">
+    <table>
+        <thead>
+            <tr>
+                <th>#</th>
+                <th>Nume</th>
+                <th>Prenume</th>
+                <th>Telefon</th>
+                <th>Adresă</th>
+                <th>Status</th>
+                <th>Acțiuni</th>
+            </tr>
+        </thead>
+        <tbody>
+            @if (clients == null)
+            {
+                <tr><td colspan="7" style="text-align:center;color:var(--text-muted);">Se încarcă...</td></tr>
+            }
+            else if (!filteredClients.Any())
+            {
+                <tr><td colspan="7" style="text-align:center;color:var(--text-muted);">Niciun client găsit.</td></tr>
+            }
+            else
+            {
+                @foreach (var c in filteredClients)
+                {
+                    <tr>
+                        <td style="color:var(--text-muted);">#@c.Id</td>
+                        <td style="font-weight:500;">@c.FirstName</td>
+                        <td>@c.LastName</td>
+                        <td>@c.Phone</td>
+                        <td>@c.Address</td>
+                        <td><span class="badge badge-success">Activ</span></td>
+                        <td>
+                            <button class="btn btn-sm btn-danger"
+                                    @onclick="() => DeleteClient(c.Id)">
+                                🗑️
+                            </button>
+                        </td>
+                    </tr>
+                }
+            }
+        </tbody>
+    </table>
+</div>
+
+@if (showAddModal)
+{
+    <div class="modal-overlay" @onclick="() => showAddModal = false">
+        <div class="modal" @onclick:stopPropagation="true">
+            <div class="modal-title">Client nou</div>
+
+            <div class="form-group">
+                <label class="form-label">Nume</label>
+                <input class="form-input" @bind="form.FirstName" placeholder="Ion" />
+            </div>
+            <div class="form-group">
+                <label class="form-label">Prenume</label>
+                <input class="form-input" @bind="form.LastName" placeholder="Popescu" />
+            </div>
+            <div class="form-group">
+                <label class="form-label">Telefon</label>
+                <input class="form-input" @bind="form.Phone" placeholder="07xx xxx xxx" />
+            </div>
+            <div class="form-group">
+                <label class="form-label">Adresă</label>
+                <input class="form-input" @bind="form.Address" placeholder="Str. Florilor 12" />
+            </div>
+            <div class="form-group">
+                <label class="form-label">Email</label>
+                <input class="form-input" type="email" @bind="form.Email" placeholder="email@exemplu.com" />
+            </div>
+            <div class="form-group">
+                <label class="form-label">Parolă</label>
+                <input class="form-input" type="password" @bind="form.Password" />
+            </div>
+
+            <div class="modal-actions">
+                <button class="btn" @onclick="() => showAddModal = false">Anulează</button>
+                <button class="btn btn-primary" @onclick="SaveClient">Salvează</button>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private List<ClientDto>? clients;
+    private string searchQuery = "";
+    private bool showAddModal = false;
+    private ClientForm form = new();
+
+    private IEnumerable<ClientDto> filteredClients => (clients ?? new())
+        .Where(c => string.IsNullOrEmpty(searchQuery) ||
+            c.FirstName.Contains(searchQuery, StringComparison.OrdinalIgnoreCase) ||
+            c.LastName.Contains(searchQuery, StringComparison.OrdinalIgnoreCase) ||
+            c.Phone.Contains(searchQuery, StringComparison.OrdinalIgnoreCase));
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!AuthService.IsLoggedIn) { Navigation.NavigateTo("/"); return; }
+        if (AuthService.UserRole != "Admin") { Navigation.NavigateTo("/dashboard"); return; }
+        await LoadClients();
+    }
+
+    private async Task LoadClients()
+    {
+        clients = await Http.GetFromJsonAsync<List<ClientDto>>("api/clients");
+    }
+
+    private async Task SaveClient()
+    {
+        await Http.PostAsJsonAsync("api/clients", form);
+        showAddModal = false;
+        form = new();
+        await LoadClients();
+    }
+
+    private async Task DeleteClient(int id)
+    {
+        await Http.DeleteAsync($"api/clients/{id}");
+        await LoadClients();
+    }
+
+    class ClientDto
+    {
+        public int Id { get; set; }
+        public string FirstName { get; set; } = "";
+        public string LastName { get; set; } = "";
+        public string Phone { get; set; } = "";
+        public string Address { get; set; } = "";
+    }
+
+    class ClientForm
+    {
+        public string FirstName { get; set; } = "";
+        public string LastName { get; set; } = "";
+        public string Phone { get; set; } = "";
+        public string Address { get; set; } = "";
+        public string Email { get; set; } = "";
+        public string Password { get; set; } = "";
+    }
+}

@@ -1,0 +1,211 @@
+﻿@page "/rentals"
+@using Videoteca.Web.Services
+@inject AuthService AuthService
+@inject NavigationManager Navigation
+@inject HttpClient Http
+
+<div class="topbar">
+    <h1 class="page-title">Închirieri</h1>
+    <div class="topbar-actions">
+        <input class="search-input" type="text" placeholder="🔍 Caută..."
+               @bind="searchQuery" @bind:event="oninput" />
+        @if (AuthService.UserRole == "Admin")
+        {
+            <button class="btn btn-primary" @onclick="() => showAddModal = true">
+                + Închiriere nouă
+            </button>
+        }
+    </div>
+</div>
+
+<div class="tabs">
+    <button class="tab @(activeTab == "all" ? "active" : "")" @onclick='() => activeTab = "all"'>Toate</button>
+    <button class="tab @(activeTab == "active" ? "active" : "")" @onclick='() => activeTab = "active"'>Active</button>
+    <button class="tab @(activeTab == "overdue" ? "active" : "")" @onclick='() => activeTab = "overdue"'>Întârziate</button>
+    <button class="tab @(activeTab == "returned" ? "active" : "")" @onclick='() => activeTab = "returned"'>Returnate</button>
+</div>
+
+<div class="table-wrap">
+    <table>
+        <thead>
+            <tr>
+                <th>#</th>
+                <th>Client</th>
+                <th>Film</th>
+                <th>Închiriat la</th>
+                <th>Scadență</th>
+                <th>Returnat la</th>
+                <th>Status</th>
+                <th>Penalitate</th>
+                <th>Acțiuni</th>
+            </tr>
+        </thead>
+        <tbody>
+            @if (rentals == null)
+            {
+                <tr><td colspan="9" style="text-align:center;color:var(--text-muted);">Se încarcă...</td></tr>
+            }
+            else if (!filteredRentals.Any())
+            {
+                <tr><td colspan="9" style="text-align:center;color:var(--text-muted);">Nicio închiriere găsită.</td></tr>
+            }
+            else
+            {
+                @foreach (var r in filteredRentals)
+                {
+                    <tr>
+                        <td style="color:var(--text-muted);">#@r.Id</td>
+                        <td style="font-weight:500;">@r.ClientName</td>
+                        <td>@r.MovieTitle</td>
+                        <td>@r.RentedAt.ToString("dd MMM yyyy")</td>
+                        <td>@r.DueDate.ToString("dd MMM yyyy")</td>
+                        <td>@(r.ReturnedAt.HasValue? r.ReturnedAt.Value.ToString("dd MMM yyyy") : "—")</td>
+                        <td><span class="badge @GetStatusBadge(r.Status)">@GetStatusText(r.Status)</span></td>
+                        <td>
+                            @if (r.PenaltyAmount.HasValue)
+                            {
+                                <span style="color:var(--danger);font-weight:500;">@r.PenaltyAmount lei</span>
+                            }
+                            else
+                            {
+                                <span style="color:var(--text-muted);">—</span>
+                            }
+                        </td>
+                        <td>
+                            @if (r.Status == "Active" || r.Status == "Overdue")
+                            {
+                                <button class="btn btn-sm btn-primary" @onclick="() => ReturnMovie(r.Id)">
+                                    Returnează
+                                </button>
+                            }
+                        </td>
+                    </tr>
+                }
+            }
+        </tbody>
+    </table>
+</div>
+
+@if (showAddModal && AuthService.UserRole == "Admin")
+{
+    <div class="modal-overlay" @onclick="() => showAddModal = false">
+        <div class="modal" @onclick:stopPropagation="true">
+            <div class="modal-title">Închiriere nouă</div>
+            <div class="form-group">
+                <label class="form-label">ID Client</label>
+                <input class="form-input" type="number" @bind="newRental.ClientId" />
+            </div>
+            <div class="form-group">
+                <label class="form-label">ID Film</label>
+                <input class="form-input" type="number" @bind="newRental.MovieId" />
+            </div>
+            <div class="form-group">
+                <label class="form-label">Zile de închiriere</label>
+                <input class="form-input" type="number" @bind="newRental.RentalDays" />
+            </div>
+            @if (!string.IsNullOrEmpty(rentalError))
+            {
+                <div class="error-alert">⚠️ @rentalError</div>
+            }
+            <div class="modal-actions">
+                <button class="btn" @onclick="() => showAddModal = false">Anulează</button>
+                <button class="btn btn-primary" @onclick="CreateRental">Confirmă</button>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private List<RentalDto>? rentals;
+    private string searchQuery = "";
+    private string activeTab = "all";
+    private bool showAddModal = false;
+    private string rentalError = "";
+    private NewRentalForm newRental = new();
+
+    private IEnumerable<RentalDto> filteredRentals => (rentals ?? new())
+        .Where(r => activeTab == "all" || r.Status.ToLower() == activeTab)
+        .Where(r => string.IsNullOrEmpty(searchQuery) ||
+            r.ClientName.Contains(searchQuery, StringComparison.OrdinalIgnoreCase) ||
+            r.MovieTitle.Contains(searchQuery, StringComparison.OrdinalIgnoreCase));
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!AuthService.IsLoggedIn) { Navigation.NavigateTo("/"); return; }
+        await LoadRentals();
+    }
+
+    private async Task LoadRentals()
+    {
+        var allRentals = await Http.GetFromJsonAsync<List<RentalDto>>("api/rentals");
+
+        if (AuthService.UserRole == "Admin")
+        {
+            rentals = allRentals;
+        }
+        else
+        {
+            rentals = allRentals?
+                .Where(r => r.ClientEmail == AuthService.UserEmail)
+                .ToList();
+        }
+    }
+
+    private async Task ReturnMovie(int id)
+    {
+        await Http.PutAsync($"api/rentals/{id}/return", null);
+        await LoadRentals();
+    }
+
+    private async Task CreateRental()
+    {
+        rentalError = "";
+        var response = await Http.PostAsJsonAsync("api/rentals", newRental);
+        if (response.IsSuccessStatusCode)
+        {
+            showAddModal = false;
+            newRental = new();
+            await LoadRentals();
+        }
+        else
+        {
+            rentalError = await response.Content.ReadAsStringAsync();
+        }
+    }
+
+    private string GetStatusBadge(string s) => s switch
+    {
+        "Active" => "badge-success",
+        "Overdue" => "badge-danger",
+        "Returned" => "badge-accent",
+        _ => "badge-accent"
+    };
+
+    private string GetStatusText(string s) => s switch
+    {
+        "Active" => "Activ",
+        "Overdue" => "Întârziat",
+        "Returned" => "Returnat",
+        _ => s
+    };
+
+    class RentalDto
+    {
+        public int Id { get; set; }
+        public string ClientName { get; set; } = "";
+        public string ClientEmail { get; set; } = "";
+        public string MovieTitle { get; set; } = "";
+        public DateTime RentedAt { get; set; }
+        public DateTime DueDate { get; set; }
+        public DateTime? ReturnedAt { get; set; }
+        public string Status { get; set; } = "";
+        public decimal? PenaltyAmount { get; set; }
+    }
+
+    class NewRentalForm
+    {
+        public int ClientId { get; set; }
+        public int MovieId { get; set; }
+        public int RentalDays { get; set; } = 7;
+    }
+}

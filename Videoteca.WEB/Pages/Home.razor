@@ -1,7 +1,288 @@
 ﻿@page "/"
+<<<<<<< Updated upstream
 
 <PageTitle>Home</PageTitle>
 
 <h1>Hello, world!</h1>
 
 Welcome to your new app.
+=======
+@using Videoteca.Web.Services
+@inject AuthService AuthService
+@inject NavigationManager Navigation
+@inject HttpClient Http
+
+<div class="login-page">
+    <div class="login-bg"></div>
+    <div class="login-card">
+
+        <div class="login-logo">
+            <div class="login-icon">▶</div>
+            <div class="login-title">VIDEOTECĂ</div>
+            <div class="login-sub">
+                @if (currentView == "login")
+                {
+                    <span>Conectează-te în contul tău</span>
+                }
+                @if (currentView == "register")
+                {
+                    <span>Creează un cont nou</span>
+                }
+                @if (currentView == "forgot")
+                {
+                    <span>Recuperează parola</span>
+                }
+            </div>
+        </div>
+
+        @if (!string.IsNullOrEmpty(errorMessage))
+        {
+            <div class="error-alert">⚠️ @errorMessage</div>
+        }
+
+        @if (!string.IsNullOrEmpty(successMessage))
+        {
+            <div style="background:rgba(16,185,129,0.1);border:1px solid rgba(16,185,129,0.3);color:var(--success);padding:10px 14px;border-radius:8px;font-size:13px;margin-bottom:16px;">
+                ✅ @successMessage
+            </div>
+        }
+
+        @* ── LOGIN ── *@
+        @if (currentView == "login")
+        {
+            <div class="form-group">
+                <label class="form-label">Email</label>
+                <input class="form-input" type="email" @bind="email"
+                       placeholder="email@exemplu.com" />
+            </div>
+            <div class="form-group">
+                <label class="form-label">Parolă</label>
+                <input class="form-input" type="password" @bind="password"
+                       placeholder="••••••••" />
+            </div>
+            <div style="text-align:right;margin-bottom:16px;">
+                <span style="font-size:12px;color:var(--accent-light);cursor:pointer;"
+                      @onclick='() => SwitchView("forgot")'>
+                    Ai uitat parola?
+                </span>
+            </div>
+            <button class="btn btn-primary"
+                    style="width:100%;padding:12px;font-size:14px;"
+                    @onclick="HandleLogin" disabled="@isLoading">
+                @(isLoading ? "Se încarcă..." : "Intră în cont")
+            </button>
+            <div style="text-align:center;margin-top:16px;font-size:13px;color:var(--text-muted);">
+                Nu ai cont?
+                <span style="color:var(--accent-light);cursor:pointer;font-weight:500;"
+                      @onclick='() => SwitchView("register")'>
+                    Înregistrează-te
+                </span>
+            </div>
+        }
+
+        @* ── REGISTER ── *@
+        @if (currentView == "register")
+        {
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+                <div class="form-group">
+                    <label class="form-label">Prenume</label>
+                    <input class="form-input" @bind="firstName" placeholder="Ion" />
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Nume</label>
+                    <input class="form-input" @bind="lastName" placeholder="Popescu" />
+                </div>
+            </div>
+            <div class="form-group">
+                <label class="form-label">Email</label>
+                <input class="form-input" type="email" @bind="email"
+                       placeholder="email@exemplu.com" />
+            </div>
+            <div class="form-group">
+                <label class="form-label">Telefon</label>
+                <input class="form-input" @bind="phone" placeholder="07xx xxx xxx" />
+            </div>
+            <div class="form-group">
+                <label class="form-label">Adresă</label>
+                <input class="form-input" @bind="address" placeholder="Str. Florilor 12" />
+            </div>
+            <div class="form-group">
+                <label class="form-label">Parolă</label>
+                <input class="form-input" type="password" @bind="password"
+                       placeholder="••••••••" />
+            </div>
+            <div class="form-group">
+                <label class="form-label">Confirmă parola</label>
+                <input class="form-input" type="password" @bind="confirmPassword"
+                       placeholder="••••••••" />
+            </div>
+            <button class="btn btn-primary"
+                    style="width:100%;padding:12px;font-size:14px;"
+                    @onclick="HandleRegister" disabled="@isLoading">
+                @(isLoading ? "Se încarcă..." : "Creează cont")
+            </button>
+            <div style="text-align:center;margin-top:16px;font-size:13px;color:var(--text-muted);">
+                Ai deja cont?
+                <span style="color:var(--accent-light);cursor:pointer;font-weight:500;"
+                      @onclick='() => SwitchView("login")'>
+                    Autentifică-te
+                </span>
+            </div>
+        }
+
+        @* ── FORGOT PASSWORD ── *@
+        @if (currentView == "forgot")
+        {
+            <div class="form-group">
+                <label class="form-label">Email</label>
+                <input class="form-input" type="email" @bind="email"
+                       placeholder="email@exemplu.com" />
+            </div>
+            <div class="form-group">
+                <label class="form-label">Parolă nouă</label>
+                <input class="form-input" type="password" @bind="newPassword"
+                       placeholder="••••••••" />
+            </div>
+            <button class="btn btn-primary"
+                    style="width:100%;padding:12px;font-size:14px;"
+                    @onclick="HandleForgot" disabled="@isLoading">
+                @(isLoading ? "Se procesează..." : "Resetează parola")
+            </button>
+            <div style="text-align:center;margin-top:16px;font-size:13px;color:var(--text-muted);">
+                <span style="color:var(--accent-light);cursor:pointer;font-weight:500;"
+                      @onclick='() => SwitchView("login")'>
+                    ← Înapoi la login
+                </span>
+            </div>
+        }
+
+        <p style="text-align:center;font-size:11px;color:var(--text-muted);margin-top:20px;">
+            © 2026 Videotecă. Toate drepturile rezervate.
+        </p>
+    </div>
+</div>
+
+@code {
+    private string currentView = "login";
+    private string email = "";
+    private string password = "";
+    private string confirmPassword = "";
+    private string firstName = "";
+    private string lastName = "";
+    private string phone = "";
+    private string address = "";
+    private string errorMessage = "";
+    private string successMessage = "";
+    private string newPassword = "";
+    private bool isLoading = false;
+
+    protected override void OnInitialized()
+    {
+        if (AuthService.IsLoggedIn)
+            Navigation.NavigateTo("/dashboard");
+    }
+
+    private void SwitchView(string view)
+    {
+        currentView = view;
+        errorMessage = "";
+        successMessage = "";
+        email = "";
+        password = "";
+        confirmPassword = "";
+        newPassword = "";
+    }
+
+    private async Task HandleLogin()
+    {
+        isLoading = true;
+        errorMessage = "";
+        var success = await AuthService.LoginAsync(email, password);
+        if (success)
+            Navigation.NavigateTo("/dashboard");
+        else
+            errorMessage = "Email sau parolă incorectă!";
+        isLoading = false;
+    }
+
+    private async Task HandleRegister()
+    {
+        isLoading = true;
+        errorMessage = "";
+
+        if (password != confirmPassword)
+        {
+            errorMessage = "Parolele nu coincid!";
+            isLoading = false;
+            return;
+        }
+
+        if (string.IsNullOrEmpty(firstName) || string.IsNullOrEmpty(email) || string.IsNullOrEmpty(password))
+        {
+            errorMessage = "Completează toate câmpurile obligatorii!";
+            isLoading = false;
+            return;
+        }
+
+        var response = await AuthService.RegisterAsync(new
+        {
+            FirstName = firstName,
+            LastName = lastName,
+            Email = email,
+            Phone = phone,
+            Address = address,
+            Password = password
+        });
+
+        if (response)
+        {
+            SwitchView("login");
+            successMessage = "Cont creat cu succes! Te poți autentifica acum.";
+        }
+        else
+        {
+            errorMessage = "Emailul este deja folosit sau a apărut o eroare!";
+        }
+
+        isLoading = false;
+    }
+
+    private async Task HandleForgot()
+    {
+        isLoading = true;
+        errorMessage = "";
+
+        if (string.IsNullOrEmpty(email))
+        {
+            errorMessage = "Introdu adresa de email!";
+            isLoading = false;
+            return;
+        }
+
+        if (string.IsNullOrEmpty(newPassword))
+        {
+            errorMessage = "Introdu noua parolă!";
+            isLoading = false;
+            return;
+        }
+
+        var response = await Http.PostAsJsonAsync("api/auth/resetpassword", new
+        {
+            Email = email,
+            NewPassword = newPassword
+        });
+
+        if (response.IsSuccessStatusCode)
+        {
+            SwitchView("login");
+            successMessage = "Parola a fost resetată. Te poți autentifica acum.";
+        }
+        else
+        {
+            errorMessage = "A apărut o eroare. Încearcă din nou.";
+        }
+
+        isLoading = false;
+    }
+}
+>>>>>>> Stashed changes

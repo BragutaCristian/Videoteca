@@ -1,16 +1,88 @@
 ﻿@inherits LayoutComponentBase
-<div class="page">
-    <div class="sidebar">
-        <NavMenu />
-    </div>
+@using Videoteca.Web.Services
+@inject AuthService AuthService
+@inject NavigationManager Navigation
 
-    <main>
-        <div class="top-row px-4">
-            <a href="https://learn.microsoft.com/aspnet/core/" target="_blank">About</a>
-        </div>
+<div class="app-layout" data-theme="@currentTheme">
 
-        <article class="content px-4">
+    @if (AuthService.IsLoggedIn)
+    {
+        <aside class="sidebar">
+            <div class="sidebar-logo">
+                <div class="logo-icon">▶</div>
+                <span class="logo-text">VIDEOTECĂ</span>
+            </div>
+
+            <nav class="sidebar-nav">
+                <a class="nav-item @IsActive("dashboard")" href="/dashboard">
+                    <span class="nav-icon">⊞</span> Dashboard
+                </a>
+                <a class="nav-item @IsActive("movies")" href="/movies">
+                    <span class="nav-icon">🎬</span> Filme
+                </a>
+                <a class="nav-item @IsActive("rentals")" href="/rentals">
+                    <span class="nav-icon">📋</span> Închirieri
+                </a>
+                @if (AuthService.UserRole == "Admin")
+                {
+                    <a class="nav-item @IsActive("clients")" href="/clients">
+                        <span class="nav-icon">👤</span> Clienți
+                    </a>
+                    <a class="nav-item @IsActive("reports")" href="/reports">
+                        <span class="nav-icon">📊</span> Rapoarte
+                    </a>
+                }
+            </nav>
+
+            <div class="sidebar-footer">
+                <div class="user-info">
+                    <div class="user-avatar">
+                        @(AuthService.UserEmail?.Substring(0, 1).ToUpper())
+                    </div>
+                    <div>
+                        <div class="user-name">@AuthService.UserEmail</div>
+                        <div class="user-role">@AuthService.UserRole</div>
+                    </div>
+                </div>
+                <div style="display:flex;align-items:center;justify-content:space-between;margin-top:10px;">
+                    <div style="display:flex;align-items:center;gap:8px;font-size:12px;color:var(--text-muted);">
+                        <span>🌙</span>
+                        <button class="theme-toggle @(currentTheme == "dark" ? "on" : "")"
+                                @onclick="ToggleTheme"></button>
+                        <span>☀️</span>
+                    </div>
+                    <button class="btn btn-sm" @onclick="Logout">Ieșire</button>
+                </div>
+            </div>
+        </aside>
+
+        <main class="main-content">
             @Body
-        </article>
-    </main>
+        </main>
+    }
+    else
+    {
+        @Body
+    }
 </div>
+
+@code {
+    private string currentTheme = "dark";
+
+    private string IsActive(string page)
+    {
+        var uri = Navigation.Uri.ToLower();
+        return uri.Contains(page) ? "active" : "";
+    }
+
+    private void ToggleTheme()
+    {
+        currentTheme = currentTheme == "dark" ? "light" : "dark";
+    }
+
+    private void Logout()
+    {
+        AuthService.Logout();
+        Navigation.NavigateTo("/");
+    }
+}
