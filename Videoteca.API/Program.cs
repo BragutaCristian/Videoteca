@@ -1,21 +1,17 @@
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
-<<<<<<< Updated upstream
-=======
 using Microsoft.IdentityModel.Tokens;
 using System.Text;
 using Videoteca.Application.Interfaces;
->>>>>>> Stashed changes
 using Videoteca.Infrastructure.Data;
+using Videoteca.Infrastructure.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Add services to the container.
+// Database
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
 
-<<<<<<< Updated upstream
-=======
 // Servicii
 builder.Services.AddScoped<IMovieService, MovieService>();
 builder.Services.AddScoped<IClientService, ClientService>();
@@ -54,14 +50,12 @@ builder.Services.AddCors(options =>
     });
 });
 
->>>>>>> Stashed changes
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 
 var app = builder.Build();
 
-// Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())
 {
     app.UseSwagger();
@@ -69,13 +63,8 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();
-<<<<<<< Updated upstream
-
-=======
 app.UseCors("AllowFrontend");
 app.UseAuthentication();
->>>>>>> Stashed changes
 app.UseAuthorization();
-
 app.MapControllers();
 app.Run();
